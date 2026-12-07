@@ -33,7 +33,7 @@ from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV = dotenv_values(ROOT / ".env")
-SERVER, DB = "10.206.1.119,9433", "MSCIDB"
+SERVER, DB = ENV.get("SERVER_NAME_MSCIDB", ""), "MSCIDB"
 START, CAL0, CAL1, SIM_END, FLAGS_DATE = "20091201", "20191231", "20260930", "20191031", "20191129"
 BF = "718708_bf"
 A, B, G = 2.0, 0.67, 0.25

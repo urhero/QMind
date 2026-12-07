@@ -17,8 +17,9 @@ BENCHMARK = os.getenv("BENCHMARK") or "MXWO"
 
 UNIVERSES = {
     # basket = direct-load 의 MSCIDB 바스켓 코드 (spg_msci_wgt_Daily)
-    "MXCN1A": {"universe": "clarifi_mxcn1a_afl", "server_name": "10.206.1.19,9433", "db_name": "GLOBAL", "basket": "133333"},
-    "MXWO":   {"universe": "clarifi_mxwo_afl",   "server_name": "10.206.101.14",    "db_name": "kb_global", "basket": "990100"},
+    # server_name = .env SERVER_NAME_{유니버스} (공개 리포라 서버 주소는 코드에 두지 않는다, 2026-12-07)
+    "MXCN1A": {"universe": "clarifi_mxcn1a_afl", "server_name": os.getenv("SERVER_NAME_MXCN1A", ""), "db_name": "GLOBAL", "basket": "133333"},
+    "MXWO":   {"universe": "clarifi_mxwo_afl",   "server_name": os.getenv("SERVER_NAME_MXWO", ""),   "db_name": "kb_global", "basket": "990100"},
 }
 _U = UNIVERSES[BENCHMARK]  # 미등록 유니버스(오타)는 여기서 KeyError 로 즉시 실패
 
@@ -35,19 +36,19 @@ PARAM = {
 
 # direct-load (db/factor_direct.py): S&P 원천 xf_target 과 대상 테이블은 *_NAME2 계정, 바스켓은 MSCIDB + USER_NAME
 DIRECT_LOAD = {
-    "server_name": os.getenv("SERVER_NAME2") or "10.206.101.14",
+    "server_name": os.getenv("SERVER_NAME2") or UNIVERSES["MXWO"]["server_name"],
     "target_db": "kb_global",  # clarifi_*_afl 위치. .env DB_NAME2 는 원천(xf_target)을 가리킬 수 있어 쓰지 않는다
     "source_db": "xf_target",
     "user_name": os.getenv("USER_NAME2", ""),
     "user_pwd": os.getenv("USER_PWD2", ""),
-    "basket_server": "10.206.1.119,9433",
+    "basket_server": os.getenv("SERVER_NAME_MSCIDB", ""),
     "basket_db": "MSCIDB",
 }
 
 if not PARAM["user_pwd"]:
     logger.warning("USER_PWD not set in .env - DB connections will fail")
 if not PARAM["server_name"]:
-    logger.warning("SERVER_NAME not set in .env - DB connections will fail")
+    logger.warning(f"SERVER_NAME_{BENCHMARK} (or SERVER_NAME) not set in .env - DB connections will fail")
 if not PARAM["user_name"]:
     logger.warning("USER_NAME not set in .env - DB connections will fail")
 

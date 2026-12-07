@@ -23,8 +23,8 @@
 # .env — 두 블록 중 하나만 활성 (안 쓰는 쪽은 주석). BENCHMARK 가 없으면 config.py 의 BENCHMARK 상수(기본 MXWO)
 BENCHMARK=MXWO            # 또는 MXCN1A
 UNIVERSE=clarifi_mxwo_afl
-SERVER_NAME=10.206.101.14
 DB_NAME=kb_global
+SERVER_NAME_MXWO=<서버 주소>   # 유니버스별 서버 (MXCN1A 는 SERVER_NAME_MXCN1A, 바스켓은 SERVER_NAME_MSCIDB) - .env.example 참조
 
 # 일회성으로 덮어쓰기 (환경변수가 .env 보다 우선)
 BENCHMARK=MXCN1A python main.py backtest 2009-12-31 2026-08-31

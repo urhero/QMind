@@ -24,7 +24,7 @@ from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV = dotenv_values(ROOT / ".env")
-SERVER, DB = "10.206.1.119,9433", "MSCIDB"
+SERVER, DB = ENV.get("SERVER_NAME_MSCIDB", ""), "MSCIDB"
 OUT = ROOT / "research" / "output" / "msci_proforma"
 
 # 기준별 컬럼: N = 다음날(검증용), PF = 정기변경 후

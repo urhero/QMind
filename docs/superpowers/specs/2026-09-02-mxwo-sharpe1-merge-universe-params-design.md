@@ -25,8 +25,8 @@
 BENCHMARK = os.getenv("BENCHMARK") or "MXCN1A"   # .env 우선, 없으면 여기 한 줄
 
 UNIVERSES = {   # 유니버스 -> DB/데이터 식별자 (SERVER_NAME/DB_NAME 은 .env 값이 있으면 그것을 우선)
-    "MXCN1A": {"universe": "clarifi_mxcn1a_afl", "server_name": "10.206.1.19,9433", "db_name": "GLOBAL"},
-    "MXWO":   {"universe": "clarifi_mxwo_afl",   "server_name": "10.206.101.14",    "db_name": "kb_global"},
+    "MXCN1A": {"universe": "clarifi_mxcn1a_afl", "server_name": "<MXCN1A 서버>", "db_name": "GLOBAL"},
+    "MXWO":   {"universe": "clarifi_mxwo_afl",   "server_name": "<MXWO 서버>",        "db_name": "kb_global"},
 }
 PARAM = {"benchmark": BENCHMARK, universe/server_name/db_name: .env 값 or UNIVERSES[BENCHMARK],
          user_name/user_pwd/odbc_name: .env}

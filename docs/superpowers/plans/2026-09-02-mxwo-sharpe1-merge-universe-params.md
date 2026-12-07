@@ -110,8 +110,8 @@ def test_unknown_benchmark_fails_fast(monkeypatch):
 ```python
 BENCHMARK = os.getenv("BENCHMARK") or "MXCN1A"
 UNIVERSES = {
-    "MXCN1A": {"universe": "clarifi_mxcn1a_afl", "server_name": "10.206.1.19,9433", "db_name": "GLOBAL"},
-    "MXWO":   {"universe": "clarifi_mxwo_afl",   "server_name": "10.206.101.14",    "db_name": "kb_global"},
+    "MXCN1A": {"universe": "clarifi_mxcn1a_afl", "server_name": "<MXCN1A 서버>", "db_name": "GLOBAL"},
+    "MXWO":   {"universe": "clarifi_mxwo_afl",   "server_name": "<MXWO 서버>",        "db_name": "kb_global"},
 }
 _U = UNIVERSES[BENCHMARK]   # KeyError = 오타 즉시 실패
 PARAM = {
