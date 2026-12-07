@@ -52,7 +52,7 @@ if GROSS:
         if Dx is not None: scale_gross(Dx)
 dates = D["dates"]; idx = len(dates) - 1
 k = sum(d <= D["rebalance"]["actual_date"] for d in dates) - 1   # 교대일이 기준일(월말) 이하이면 -1 = 당월 북이 월초부터 (g[0]=1 이라 stitch 식 그대로 성립)
-RB_TXT = (f"{dates[0]} 시가(월초 당월 북 적용)" if k < 0 else f"{D['rebalance']['actual_date']} 종가 교대{' 가정' if RB else ''}")
+RB_TXT = (f"{dates[0]} 시가(월초 당월 북 적용)" if k < 0 else f"{D['rebalance']['actual_date']} 종가 리밸런싱{' 가정' if RB else ''}")
 # 구간 = (데이터, 시작 인덱스(-1 = 월초), 교대 인덱스, 끝 인덱스). 기여 = 끝까지 누적 - 시작까지 누적 (같은 이어붙이기 식)
 if Dp is not None:
     dp_ = Dp["dates"]
@@ -127,10 +127,10 @@ if "--client" in sys.argv:   # 수익자 첨부용: 내부 운용 정보(리밸�
     fig.text(0.07, 0.933, f"{START} → {ASOF} 종가 기준.", fontsize=8.5, color=MUTED)
 elif Dp is not None:
     RB_P = Dp["rebalance"]["actual_date"]
-    fig.text(0.07, 0.933, f"{START} → {ASOF} 종가 · 실현 기준(리밸런싱 {RB_P}, {RB_TXT}) · 배포 비중(gross {Dp['gross_cur']*100:.0f}% / {D['gross_cur']*100:.0f}%)",
+    fig.text(0.07, 0.933, f"{START} → {ASOF} 종가 · 실현 기준({RB_P}, {RB_TXT}) · 배포 비중(gross {Dp['gross_cur']*100:.0f}% / {D['gross_cur']*100:.0f}%)",
              fontsize=8.5, color=MUTED)
 else:
-    fig.text(0.07, 0.933, f"{START} → {ASOF} 종가 · 실현 기준(리밸런싱 {RB_TXT}) · 배포 비중(gross {D['gross_cur']*100:.0f}%)", fontsize=8.5, color=MUTED)
+    fig.text(0.07, 0.933, f"{START} → {ASOF} 종가 · 실현 기준({RB_TXT}) · 배포 비중(gross {D['gross_cur']*100:.0f}%)", fontsize=8.5, color=MUTED)
 fig.text(0.07, 0.905, f"{PERIOD} 기여  {bp(tot)}", fontsize=20, weight="bold", color=UP if tot > 0 else DOWN)
 
 def table(ax, title, header, rows, colw, colors=None, total_rows=0):
@@ -190,7 +190,18 @@ def contrib_chart(ax, labels, vals, colors, split_after=None, fs=7.0, vfs=6.8, x
             ax.barh(ys, np.clip(x_, None, 0), left=q_, color=scol_(st_), height=0.62, lw=0); q_ += np.clip(x_, None, 0)
         for k_ in ys: ax.plot([off[k_] + v[k_]] * 2, [k_ - 0.38, k_ + 0.38], color=INK, lw=1.0, solid_capstyle="butt")
     ends = off + np.where(v >= 0, pos, neg)   # 라벨은 순합 부호 쪽 막대 바깥 끝
+    tks = None
+    if labels is not None and labels and isinstance(labels[0], tuple):   # (티커, 이름): 이름은 축 쪽 오른쪽 정렬, 티커는 왼쪽 정렬 열 (2026-11-30 사용자 지정)
+        tks, labels = [t_ for t_, _ in labels], [n_ for _, n_ in labels]
     ax.set_yticks(list(ys)); ax.set_yticklabels(labels if labels is not None else [], fontsize=fs, linespacing=1.15); ax.invert_yaxis()
+    if tks:
+        fig.canvas.draw(); rr = fig.canvas.get_renderer(); k_pt = 72.0 / fig.dpi; x_ax = ax.get_window_extent(rr).x0
+        name_w = max(x_ax - t_.get_window_extent(rr).x0 for t_ in ax.get_yticklabels()) * k_pt
+        probe = [fig.text(0, 0, t_, fontsize=fs) for t_ in tks]; tk_w = max(t_.get_window_extent(rr).width for t_ in probe) * k_pt
+        for t_ in probe: t_.remove()
+        for k_, t_ in enumerate(tks):
+            ax.annotate(t_, xy=(0, k_), xycoords=("axes fraction", "data"), xytext=(-(name_w + 6 + tk_w), 0), textcoords="offset points",
+                        ha="left", va="center", fontsize=fs, color=INK, annotation_clip=False)
     if fold:   # 0선 = 줄마다 자기 기준 위치 (위 양수 = 왼쪽, 아래 음수 = 오른쪽)
         for k_ in ys: ax.plot([off[k_]] * 2, [k_ - 0.5, k_ + 0.5], color=INK, lw=0.6)
     else:
@@ -318,7 +329,7 @@ fig.text(LM, 0.445, "상하위 Top 10 종목 기여", fontsize=10.5, weight="bol
 style_legend(CL)
 # 두 칸 막대 (액티브 비중과 같은 틀, 2026-11-02 사용자 지정): 왼쪽 = 비중, 오른쪽 = 기여(fold), 둘 다 스타일 색 누적. 오른쪽 숫자 = 수익률. 줄 순서 = 기여 내림차순
 ax3w = fig.add_axes([0.20, 0.07, 0.09, 0.35]); ax3 = fig.add_axes([0.30, 0.07, 0.09, 0.35])
-contrib_chart(ax3w, [f"{t_}  {n_[:15]}" for t_, n_ in zip(ss_.tk, ss_.nm)], list(ss_.w * 1e4), None, split_after=len(ts_), fs=FS, vfs=5.6, xlabel="비중 (bp)", lim_k=1.1,
+contrib_chart(ax3w, [(t_, n_[:15]) for t_, n_ in zip(ss_.tk, ss_.nm)], list(ss_.w * 1e4), None, split_after=len(ts_), fs=FS, vfs=5.6, xlabel="비중 (bp)", lim_k=1.1,
               stacks=[{k: v * 1e4 for k, v in d.items()} for d in ss_.wst], order=ST_ORDER)
 contrib_chart(ax3, None, list(ss_.c * 1e4), None, split_after=len(ts_), fs=FS, vfs=5.6,
               stacks=[{k: v * 1e4 for k, v in d.items()} for d in ss_.cst], order=ST_ORDER, lim_k=1.1, fold=True)
@@ -335,7 +346,7 @@ style_legend(RM)
 # 두 칸 막대 (2026-10-30 사용자 지정): 첫 칸 = 현재 북 비중(제목 값), 둘째 칸 = 기여, 둘 다 스타일 색 누적. 오른쪽 숫자 = 수익률. 줄 순서 = 비중 순
 axb = fig.add_axes([0.70, 0.07, 0.09, 0.35]); axbc = fig.add_axes([0.80, 0.07, 0.09, 0.35])
 _n_long = int((dd.w > 0).sum())
-contrib_chart(axb, [f"{t_}  {n_[:15]}" for t_, n_ in zip(dd.tk, dd.nm)], list(dd.w * 1e4), None, split_after=_n_long, fs=FS, vfs=5.6,
+contrib_chart(axb, [(t_, n_[:15]) for t_, n_ in zip(dd.tk, dd.nm)], list(dd.w * 1e4), None, split_after=_n_long, fs=FS, vfs=5.6,
               xlabel="비중 (bp)", stacks=[{k: v * 1e4 for k, v in d.items()} for d in dd.wst], order=ST_ORDER, lim_k=1.1, fold=True)
 contrib_chart(axbc, None, list(dd.c * 1e4), None, split_after=_n_long, fs=FS, vfs=5.6, lim_k=1.1,
               stacks=[{k: v * 1e4 for k, v in d.items()} for d in dd.cst], order=ST_ORDER)
