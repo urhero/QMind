@@ -70,5 +70,6 @@ def test_account_follows_universe(monkeypatch):
     assert _load(monkeypatch, "MXWO").PARAM["user_name"] == "sp_user"
     assert _load(monkeypatch, "MXWO").PARAM["user_pwd"] == "b"
     assert _load(monkeypatch, "MXCN1A").PARAM["user_name"] == "msci_user"
+    assert _load(monkeypatch, "MXWO").DIRECT_LOAD["basket_user"] == "msci_user"  # 바스켓은 MSCI 서버 계정
     monkeypatch.setenv("USER_NAME2", "")
     assert _load(monkeypatch, "MXWO").PARAM["user_pwd"] == "a"

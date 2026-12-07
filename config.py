@@ -47,6 +47,8 @@ DIRECT_LOAD = {
     "user_pwd": os.getenv("USER_PWD2", ""),
     "basket_server": os.getenv("SERVER_NAME_MSCI", ""),
     "basket_db": "MSCIDB",
+    "basket_user": os.getenv("USER_NAME", ""),  # MSCI 서버 계정 (PARAM 계정은 MXWO 에서 S&P 계정이다)
+    "basket_pwd": os.getenv("USER_PWD", ""),
 }
 
 if not PARAM["user_pwd"]:

@@ -369,7 +369,7 @@ def _spg_engine(database: str):
 
 def _basket_engine():
     d = config.DIRECT_LOAD
-    return _engine(d["basket_server"], d["basket_db"], config.PARAM["user_name"], config.PARAM["user_pwd"])
+    return _engine(d["basket_server"], d["basket_db"], d["basket_user"], d["basket_pwd"])
 
 
 def _dates(df: pd.DataFrame, *columns: str) -> pd.DataFrame:
