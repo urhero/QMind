@@ -589,7 +589,7 @@ main.py
 |--------|------|-------------|
 | **MS SQL Server** (.env에서 SERVER_NAME 로드) | 팩터 원시 데이터 | download 커맨드 실패. mp 커맨드는 기존 parquet으로 동작 가능 |
 | **ODBC Driver 17** | DB 연결 | download 불가 |
-| **`xf_target` / MSCIDB** (.env `*_NAME2`, `USER_NAME`) | direct-load 원천 / 바스켓 | direct-load 실패 (기존 테이블과 parquet 은 영향 없음) |
+| **`xf_target` / MSCIDB** (.env `*_SP`, `USER_NAME`) | direct-load 원천 / 바스켓 | direct-load 실패 (기존 테이블과 parquet 은 영향 없음) |
 | `.env` 파일 | DB 비밀번호, 서버 주소, 계정명 등 | `USER_PWD`, `SERVER_NAME`, `USER_NAME` 미설정 시 각각 warning 로그 + DB 연결 실패 |
 | `factor_info.csv` | 팩터 메타데이터 (200+ 팩터) | merge 실패 → 분석 불가 |
 | `data/hardcoded_weights.csv` | 프로덕션 고정 가중치 (10개 팩터) | hardcoded 모드 실패 |

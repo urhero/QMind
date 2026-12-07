@@ -24,7 +24,7 @@
 BENCHMARK=MXWO            # 또는 MXCN1A
 UNIVERSE=clarifi_mxwo_afl
 DB_NAME=kb_global
-SERVER_NAME_MSCI=<서버 주소>   # 서버 주소는 SERVER_NAME_MSCI(MXCN1A·지수 구성) / SERVER_NAME2(MXWO·S&P) - .env.example 참조
+SERVER_NAME_MSCI=<서버 주소>   # 서버 주소는 SERVER_NAME_MSCI(MXCN1A·지수 구성) / SERVER_NAME_SP(MXWO·S&P) - .env.example 참조
 
 # 일회성으로 덮어쓰기 (환경변수가 .env 보다 우선)
 BENCHMARK=MXCN1A python main.py backtest 2009-12-31 2026-08-31
@@ -89,7 +89,7 @@ BENCHMARK=MXCN1A python main.py backtest 2009-12-31 2026-08-31
 - `python main.py direct-load 2026-10-31` — S&P 원천(`xf_target`)에서 월말 행을 만들어 대상 테이블과 대조 (쓰기 없음, 한 달 수십 초)
 - `python main.py direct-load 2026-10-31 --write` — 대조 후 대상 테이블에 append. 이후 `download --incremental` 은 그대로
 - 다른 바스켓: `--table clarifi_718708_afl --basket 718708_bf`
-- `.env` 에 `SERVER_NAME2`, `USER_NAME2`, `USER_PWD2` 필요. 원천은 `xf_target`, 대상 테이블은 `kb_global` 고정 (바스켓은 `USER_NAME`, `USER_PWD` 로 MSCIDB 조회)
+- `.env` 에 `SERVER_NAME_SP`, `USER_NAME_SP`, `USER_PWD_SP` 필요. 원천은 `xf_target`, 대상 테이블은 `kb_global` 고정 (바스켓은 `USER_NAME`, `USER_PWD` 로 MSCIDB 조회)
 
 > 규칙, 실측 대조, ClariFI 와 달라지는 점은 [research.md §2.4](research.md) 참조.
 

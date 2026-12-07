@@ -64,12 +64,12 @@ def test_unknown_benchmark_fails_fast(monkeypatch):
 
 
 def test_account_follows_universe(monkeypatch):
-    """MXWO 는 S&P 서버 계정(*_NAME2), MXCN1A 는 MSCI 서버 계정. *_NAME2 가 없으면(워크트리 .env) USER_NAME."""
-    for k, v in {"USER_NAME": "msci_user", "USER_PWD": "a", "USER_NAME2": "sp_user", "USER_PWD2": "b"}.items():
+    """MXWO 는 S&P 서버 계정(*_SP), MXCN1A 는 MSCI 서버 계정. *_SP 가 없으면(워크트리 .env) USER_NAME."""
+    for k, v in {"USER_NAME": "msci_user", "USER_PWD": "a", "USER_NAME_SP": "sp_user", "USER_PWD_SP": "b"}.items():
         monkeypatch.setenv(k, v)
     assert _load(monkeypatch, "MXWO").PARAM["user_name"] == "sp_user"
     assert _load(monkeypatch, "MXWO").PARAM["user_pwd"] == "b"
     assert _load(monkeypatch, "MXCN1A").PARAM["user_name"] == "msci_user"
     assert _load(monkeypatch, "MXWO").DIRECT_LOAD["basket_user"] == "msci_user"  # 바스켓은 MSCI 서버 계정
-    monkeypatch.setenv("USER_NAME2", "")
+    monkeypatch.setenv("USER_NAME_SP", "")
     assert _load(monkeypatch, "MXWO").PARAM["user_pwd"] == "a"

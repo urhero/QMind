@@ -19,10 +19,10 @@ UNIVERSES = {
     # basket = direct-load 의 MSCIDB 바스켓 코드 (spg_msci_wgt_Daily)
     # 서버는 두 대, 주소·계정은 .env (공개 리포라 코드에 두지 않는다, 2026-12-07):
     #   MSCI 서버 SERVER_NAME_MSCI + USER_NAME : GLOBAL(clarifi_mxcn1a_afl), MSCIDB(5개 지수 구성 msci_idx_wgt)
-    #   S&P 서버  SERVER_NAME2 + USER_NAME2    : kb_global(clarifi_mxwo_afl, clarifi_718708_afl, 일별 표), xf_target(원천)
+    #   S&P 서버  SERVER_NAME_SP + USER_NAME_SP  : kb_global(clarifi_mxwo_afl, clarifi_718708_afl, 일별 표), xf_target(원천)
     # account = 계정 접미사 (.env 에 USER_NAME{account} 가 없으면 USER_NAME)
     "MXCN1A": {"universe": "clarifi_mxcn1a_afl", "server_name": os.getenv("SERVER_NAME_MSCI", ""), "account": "",  "db_name": "GLOBAL", "basket": "133333"},
-    "MXWO":   {"universe": "clarifi_mxwo_afl",   "server_name": os.getenv("SERVER_NAME2", ""),     "account": "2", "db_name": "kb_global", "basket": "990100"},
+    "MXWO":   {"universe": "clarifi_mxwo_afl",   "server_name": os.getenv("SERVER_NAME_SP", ""),     "account": "_SP", "db_name": "kb_global", "basket": "990100"},
 }
 _U = UNIVERSES[BENCHMARK]  # 미등록 유니버스(오타)는 여기서 KeyError 로 즉시 실패
 _ACC = _U["account"] if os.getenv("USER_NAME" + _U["account"]) else ""
@@ -38,13 +38,13 @@ PARAM = {
     "odbc_name": os.getenv("ODBC_NAME", "ODBC Driver 17 for SQL Server"),
 }
 
-# direct-load (db/factor_direct.py): S&P 원천 xf_target 과 대상 테이블은 S&P 서버 *_NAME2 계정, 바스켓은 MSCI 서버 MSCIDB + USER_NAME
+# direct-load (db/factor_direct.py): S&P 원천 xf_target 과 대상 테이블은 S&P 서버 *_SP 계정, 바스켓은 MSCI 서버 MSCIDB + USER_NAME
 DIRECT_LOAD = {
-    "server_name": os.getenv("SERVER_NAME2", ""),
-    "target_db": "kb_global",  # clarifi_*_afl 위치. .env DB_NAME2 는 원천(xf_target)을 가리킬 수 있어 쓰지 않는다
+    "server_name": os.getenv("SERVER_NAME_SP", ""),
+    "target_db": "kb_global",  # clarifi_*_afl 위치
     "source_db": "xf_target",
-    "user_name": os.getenv("USER_NAME2", ""),
-    "user_pwd": os.getenv("USER_PWD2", ""),
+    "user_name": os.getenv("USER_NAME_SP", ""),
+    "user_pwd": os.getenv("USER_PWD_SP", ""),
     "basket_server": os.getenv("SERVER_NAME_MSCI", ""),
     "basket_db": "MSCIDB",
     "basket_user": os.getenv("USER_NAME", ""),  # MSCI 서버 계정 (PARAM 계정은 MXWO 에서 S&P 계정이다)
@@ -54,7 +54,7 @@ DIRECT_LOAD = {
 if not PARAM["user_pwd"]:
     logger.warning("USER_PWD not set in .env - DB connections will fail")
 if not PARAM["server_name"]:
-    logger.warning("server for %s (SERVER_NAME_MSCI / SERVER_NAME2, or SERVER_NAME) not set in .env - DB connections will fail", BENCHMARK)
+    logger.warning("server for %s (SERVER_NAME_MSCI / SERVER_NAME_SP, or SERVER_NAME) not set in .env - DB connections will fail", BENCHMARK)
 if not PARAM["user_name"]:
     logger.warning("USER_NAME not set in .env - DB connections will fail")
 
