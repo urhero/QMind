@@ -24,7 +24,7 @@
 BENCHMARK=MXWO            # 또는 MXCN1A
 UNIVERSE=clarifi_mxwo_afl
 DB_NAME=kb_global
-SERVER_NAME_MXWO=<서버 주소>   # 유니버스별 서버 (MXCN1A 는 SERVER_NAME_MXCN1A, 바스켓은 SERVER_NAME_MSCIDB) - .env.example 참조
+SERVER_NAME_MSCI=<서버 주소>   # 서버 주소는 SERVER_NAME_MSCI(MXCN1A·지수 구성) / SERVER_NAME2(MXWO·S&P) - .env.example 참조
 
 # 일회성으로 덮어쓰기 (환경변수가 .env 보다 우선)
 BENCHMARK=MXCN1A python main.py backtest 2009-12-31 2026-08-31

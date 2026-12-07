@@ -61,3 +61,14 @@ def test_unknown_benchmark_fails_fast(monkeypatch):
     import config
     with pytest.raises(KeyError):
         importlib.reload(config)
+
+
+def test_account_follows_universe(monkeypatch):
+    """MXWO 는 S&P 서버 계정(*_NAME2), MXCN1A 는 MSCI 서버 계정. *_NAME2 가 없으면(워크트리 .env) USER_NAME."""
+    for k, v in {"USER_NAME": "msci_user", "USER_PWD": "a", "USER_NAME2": "sp_user", "USER_PWD2": "b"}.items():
+        monkeypatch.setenv(k, v)
+    assert _load(monkeypatch, "MXWO").PARAM["user_name"] == "sp_user"
+    assert _load(monkeypatch, "MXWO").PARAM["user_pwd"] == "b"
+    assert _load(monkeypatch, "MXCN1A").PARAM["user_name"] == "msci_user"
+    monkeypatch.setenv("USER_NAME2", "")
+    assert _load(monkeypatch, "MXWO").PARAM["user_pwd"] == "a"

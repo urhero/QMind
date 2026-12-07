@@ -208,7 +208,7 @@ s.t.      w >= 0, 1'w + c = 1, 0 <= c <= 0.002
 
 #### MSCIDB (2026-10-27 실측)
 
-MSCIDB 서버(`.env` SERVER_NAME_MSCIDB)의 `MSCIDB` — 프로젝트 계정으로 읽기 가능. MSCI 일별 지수 파일(DM `D15D_RIF` + EM `D15E_RIF`, ACWI 스탠다드 = 대형+중형)을 적재한 DB.
+MSCI 서버(`.env` SERVER_NAME_MSCI)의 `MSCIDB` — 프로젝트 계정으로 읽기 가능. MSCI 일별 지수 파일(DM `D15D_RIF` + EM `D15E_RIF`, ACWI 스탠다드 = 대형+중형)을 적재한 DB.
 
 | 테이블 | 내용 | 기간 |
 |---|---|---|
@@ -331,7 +331,7 @@ GICS 는 8자리 코드 하나에 4단계가 다 들어 있다 — 2자리 섹�
 
 #### 적재 절차
 
-MSCIDB 는 사내 DB 라 bbg 사용량 한도가 없다. 연결 정보는 `config.py` 에 MSCIDB 서버·DB 이름을 추가하고 계정은 기존 `.env` 의 것을 쓴다 (GLOBAL·MSCIDB 같은 서버, 주소는 `.env` SERVER_NAME_MSCIDB).
+MSCIDB 는 사내 DB 라 bbg 사용량 한도가 없다. 연결 정보는 `config.py` 에 MSCIDB 서버·DB 이름을 추가하고 계정은 기존 `.env` 의 것을 쓴다 (GLOBAL·MSCIDB 같은 서버, 주소는 `.env` SERVER_NAME_MSCI).
 
 **1회 추출 (Phase 1)** — 몇 분~수십 분
 1. `SECURITY_REPORT` 를 월 단위로 뽑아 `msci/daily/YYYY-MM.parquet` 저장 (DM+EM 전체를 저장하고 유니버스 필터는 읽을 때 — MXCN1A 도 같은 파일 사용).
