@@ -60,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     parser_direct.add_argument("--table", type=str, default=None, help="Target table (default: config universe).")
     parser_direct.add_argument("--basket", type=str, default=None, help="MSCIDB basket code (default: config universe).")
 
-    # direct-load-daily: 원천 일별 AFL (약 22영업일 롤링) -> kb_global univ_line_d / afl_value_d (세 지수, BENCHMARK 무관)
+    # direct-load-daily: 원천 일별 AFL (약 22영업일 롤링) -> kb_global univ_line_d(세 지수) / afl_value_d(전체 종목), BENCHMARK 무관
     parser_daily = subparsers.add_parser("direct-load-daily", help="Accumulate daily lines and factor values for all universes.")
     parser_daily.add_argument("--write", action="store_true", help="Write to kb_global (default: counts only).")
     parser_daily.add_argument("--end", type=str, default=None, help="Last date to look for in YYYY-MM-DD (default: today).")

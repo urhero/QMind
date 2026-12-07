@@ -395,7 +395,7 @@ def _read_basket(code: str, ddt: pd.Timestamp) -> pd.DataFrame:
 def _read_table_history(table: str, ddt: pd.Timestamp) -> tuple[pd.Series, list[str]]:
     """대상 테이블의 라인별 마지막 등장 월 (그 달 제외) + 필드 목록 (직전 월, 그 달 행이 이미 있으면 그 달까지).
 
-    대상이 heap 이라 스캔한다 (월 1회라 수용). 새 팩터는 ClariFI 나 수동으로 필드가 생겨야 따라온다.
+    대상은 ddt 클러스터드 인덱스 (db/sql/clarifi_afl_index.sql). 새 팩터는 ClariFI 나 수동으로 필드가 생겨야 따라온다.
     """
     engine = _spg_engine(config.DIRECT_LOAD["target_db"])
     params = {"d": ddt.strftime("%Y-%m-%d")}

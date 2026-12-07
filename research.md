@@ -449,7 +449,7 @@ SQL Server -> `_build_pipeline_ready()` (M_RETURN 분리, factor_info merge, cat
 ClariFI SQL export 대체. ClariFI 는 `xf_target`(kb_global 과 같은 서버) 위의 GUI 라 값이 같고, 종목·필드별 프로시저 호출 대신 집합 쿼리로 읽어 한 달 수십 초로 끝난다 (ClariFI 는 718708 전 기간 88분). 대상 테이블 스키마가 그대로라 `download` 이후는 바뀌지 않는다.
 
 **흐름** (`build_month`):
-1. 대상 테이블 스캔 (heap): 라인별 마지막 등장 월 (그 달 제외), 필드 목록 (직전 월~그 달). 새 팩터는 테이블에 필드가 생겨야 따라온다.
+1. 대상 테이블 조회 (`ddt` 클러스터드 인덱스, 2026-11-23 힙에서 전환, `db/sql/clarifi_afl_index.sql`): 라인별 마지막 등장 월 (그 달 제외), 필드 목록 (직전 월~그 달). 새 팩터는 테이블에 필드가 생겨야 따라온다.
 2. 바스켓: MSCIDB `spg_msci_wgt_Daily` 의 월말 이하 마지막 날.
 3. 라인 선택 (`select_lines`): ISIN -> `sec_idhist` item='ISIN' PIT. `security.isin` 은 전부 NULL 이라 못 쓴다. 라인이 여럿이면 (선진국 ISIN 의 약 절반) ① 테이블에 쌓여 있던 활성 라인, 그중 최근 것 (팩터 이력이 라인에 묶여 있음) ② `clarifi_sm_primary_global` option 1 규칙: 회사 소재지 지역 primary > USA > CAN > ROW ③ OTC·비활성 후순위, ISIN 나라와 맞는 접미사. 규칙만으로 MXWO 16개월 99.6%.
    - **ISIN 이력 보강 (`backfill_isin_history`, 2026-11-17):** 미국·캐나다 상장 라인의 `sec_idhist` ISIN 은 2013-01-01 부터라 (미국 본토 라인 31,132개, 99.96% 가 CUSIP 이력이 더 이름) 그대로 쓰면 2013년 이전 MXWO 비중 약 40% 가 연결되지 않는다. 라인의 첫 ISIN 시작 전날까지 ① 첫 ISIN 이 US/CA 면 CUSIP 구간마다 국가코드 + CUSIP + Luhn 검증 숫자 (2013년 이후 실제 ISIN 65,791개 중 99.997% 일치) ② 외국 ISIN(IE·CH·PA 등 미국 상장 외국 국적) 은 첫 ISIN 시점의 CUSIP 이 이어진 구간만 첫 ISIN ③ 바스켓 ISIN 본체가 그 전 CUSIP 과 같고 검증 숫자가 맞으면 그 ISIN (국적 이전 전 BMG·KYG, 이전 전 Eaton·Aon US ISIN) ④ 그 밖에 다른 라인이 쓴 적 없는 첫 ISIN 은 열린 시작 (Tim Hortons 처럼 US 라인에 캐나다 이전 전 US ISIN 이 오는 경우도 ③ 이 받는다). 그래도 남는 바스켓 ISIN 은 ⑤ MSCI 체험분 매핑 (`msci_fallback_lines`: `MSCIConstituentIdentifier` ISIN 2005-06~2025-07 -> tradingItemId -> `ciqGvkeyIID`. 매핑 기간 조건은 걸지 않는다 - MSCI 가 새 ISIN 을 매핑 시작 며칠 전에 올려 지주사 전환 달의 맞는 라인 6건을 잃고, 기간 밖 오매핑은 전 기간 0건). 원천 ISIN 이력이 늦게 시작하는 경우 (Vivendi 2008, Nordea 2007, TE 2013) 와 원천에 없는 옛 ISIN (Anglo American 옛 GB, Covidien IE 등) 을 메운다. 마지막 수단이고, isin_hist 가 그 ISIN 을 다른 회사 것으로 알면 쓰지 않는다 (MSCI 매핑을 그대로 넣으면 시점마다 8~19개 ISIN 이 두 회사에 붙었다). MXWO 바스켓 연결률: 2005~2010 55.5~59.4% -> 100.000%, 2011~2012 -> 100%, 2003 은 MSCI 체험분 이전이라 99.71%. MSCI 로 메운 8종목은 회사·라인 모두 원천이 나중에 쓰는 라인과 같다. 같은 라인 안 기간 겹침 0. 2013 이후 달은 변화 없음 (10/31 MXWO 대조 그대로, MXCN1A 2010-12 값 137,776건 완전 일치·2012-11 라인 변화 0). ClariFI `$isin_ciq` 대체 쿼리 `db/sql/clarifi_isin_attribute.sql` 는 같은 규칙의 SQL 판 (1~2 Support 쿼리, 3~5 = ①②④, 6 = MSCI 를 같은 라인·ISIN 이 다른 부분에서 시작되기 전까지만, 다른 회사 소유 ISIN 제외). 바스켓을 모르는 속성 쿼리라 ③ 은 없고 6 이 대신한다: 2005~ 100.000%, 회사 간 충돌은 Support 쿼리 대비 2006 에 1건 (Popular Inc) 늘 뿐.
@@ -491,17 +491,17 @@ ClariFI SQL export 대체. ClariFI 는 `xf_target`(kb_global 과 같은 서버) 
 
 | 객체 | 내용 | 키 | 방식 |
 |------|------|-----|------|
-| `univ_line_d` | 날짜별 구성 라인, 바스켓 ISIN·비중, 가격 라인 `px_iid` | universe, ddt, gvkey, iid | 매일 교체 (파생 행) |
-| `afl_value_d` | AFL 기본 팩터(`factorRelativeId=1001`) 일별 값, 세 지수 라인 합집합만 | asOfDate, factorId, gvkey, iid, universeId | 바뀐 값만 UPDATE, 없는 행만 INSERT, 삭제 없음 |
+| `univ_line_d` | 날짜별 구성 라인, 바스켓 ISIN·비중, 가격 라인 `px_iid` | universe, ddt, gvkey, iid | 구성이 바뀐 (지수, 날짜) 만 교체, 교체 전 구성은 `univ_line_d_hist` |
+| `afl_value_d` | AFL 일별 값, 전체 종목 x 전체 팩터(변형 포함, 648개), 값이 있는 행만 | asOfDate, universeId, factorId, gvkey, iid | 없는 행 INSERT, 바뀐 값 UPDATE, 원천이 NULL 로 바꾸면 DELETE. 덮거나 지우기 전 행은 `afl_value_d_hist` |
 | `v_px_d` | 시가·고가·저가·종가·거래량·VWAP·분할계수·총수익계수·총수익지수·달러 환율·거래 여부 | gvkey, iid, ddt | view |
 | `direct_load_d_log` | 실행 기록 (원천 행, 저장 행, 삽입, 수정, 상태) | run_at, ddt, part | 쓰기 실행만 |
 
 **적재 흐름** (`run_direct_load_daily`, 날짜 오름차순):
-1. 원천 날짜: 최근 45평일마다 (표, 유니버스, 날짜) seek. 날짜 전체 집계는 표가 커서 수 분 걸린다 (Intl 2111 하루 1,790만 행).
-2. 받을 날짜: 아직 없는 날짜 + 최근 5개 (원천 사후 수정 반영).
+1. 원천 날짜: 최근 45평일마다 (지역 universeId, 날짜) seek. 날짜 전체 집계는 표가 커서 수 분 걸린다 (Intl 2111 하루 1,790만 행).
+2. 받을 날짜: 아직 없는 날짜 + 최근 5개 (원천 사후 수정 반영). 라인은 `univ_line_d` 날짜, 팩터는 지역별 `afl_value_d` 날짜 기준.
 3. 라인: 그날 바스켓 -> `select_lines` (월간과 같은 규칙, 연속성 기준 = 직전 저장일, 첫 실행은 월간 표 이력) -> `price_lines`.
-4. 팩터값: 라인 합집합을 서버 임시표에 넣고 원천에서 `#stage` 로 모은 뒤 비교·반영. 행을 Python 으로 옮기지 않는다 (하루 약 68만 행, 원천 한 번에 약 3초).
-5. 가드: 새 행이 저장 행의 90% 미만이면 그 (날짜, 원천) 또는 (지수, 날짜) 를 건너뛰고 `skip` 으로 남긴다.
+4. 팩터값: (지역, 날짜) 마다 원천과 서버 안에서 바로 비교·반영 (임시표·Python 이동 없음, 하루 약 2,000만 행).
+5. 가드: 새 행이 저장 행의 90% 미만이면 그 (지역, 날짜) 또는 (지수, 날짜) 를 건너뛰고 `skip` 으로 남긴다.
 
 **가격 라인 (`price_lines`):** 같은 회사에 그날 같은 ISIN 이 붙은 라인 중 선택 라인 거래대금(30일 중앙값, 달러)이 최다 라인의 5% 미만이면 가격은 최다 라인에서 읽는다. 첫 적재에서 MXWO 6라인이 바뀌었다 (ACN 독일 -> NYSE, CHKP, GRAB, CCEP 네덜란드 -> 미국, INVEB·EDV 미국 장외 -> 본국). 팩터는 그대로 선택 라인(`iid`)에 붙는다.
 
@@ -524,8 +524,13 @@ ClariFI SQL export 대체. ClariFI 는 `xf_target`(kb_global 과 같은 서버) 
   - `sec_dprc`·`sec_dtrt`·`exrt_dly` (종가·총수익·환율): 아시아 D 는 S&P 게시 D+1 00:35~00:56 -> 01시(늦으면 07시) 적재. 유럽·미주 D 는 게시 D+1 09:23~09:46 -> 11:05~11:20 적재. D+1 아침 8시대에는 미국·유럽·캐나다 전일 종가가 없다 (11-07 08:48 실측: MXWO 미국 476라인 중 11-06 0개, 일본·호주·홍콩은 전부).
   - `ciqPriceEquity` (시가·고가·저가·거래량·VWAP): 미국 마감 뒤 파일 게시 D+1 07:13~07:17 -> 11시 적재 (07시 실행보다 몇 분 늦게 올라온다).
   - AFL 일별 팩터: APAC D -> D+1 07시, NA·EMEA·LATAM D -> D+2 01시. 그래서 오전 8시 이후 어느 시각에 돌려도 받는 팩터 날짜는 같다.
-- 첫 적재 2026-11-06: 40일 (Intl 09-07~, NA 10-05~), 1,890만 행, 기본 팩터 442개, 값 NULL 31%. 09-14·09-28 은 원천에 세 지수 라인 값이 없다. 같은 명령 재실행 시 삽입·수정 0.
+- 첫 적재 2026-11-06: 세 지수 라인 x 기본 팩터만, 40일 (Intl 09-07~, NA 10-05~). 09-14·09-28 은 원천에 세 지수 라인 값이 없다.
+- 전체 종목 통합 (2026-12-07): 전체 종목 x 전체 팩터를 백필(원천에 남은 북미 11-05~, 해외 10-07~, 37분, 6억 2,916만 행)한 뒤 세 지수 전용 표의 값 있는 행과 합집합을 만들어(1,071만 행 추가, 겹친 2,289만 행은 값 100% 일치) 표 하나로 정리했다. 그래서 북미 11-05·해외 10월 초 이전 날짜와 해외 드문 날짜(원천이 일부만 남아 있던 10-14·10-16 등)는 세 지수 종목 x 기본 팩터만 완전하다. 세 지수 전용 표의 NULL 행(1,025만)은 버렸다 (행 없음 = 값 없음). 정리 후 6억 3,986만 행, 30GB.
 - 확인: `SELECT * FROM kb_global.dbo.direct_load_d_log ORDER BY run_at DESC` (status `skip` 이면 원천이 덜 들어온 날).
+- 실패 알림 (2026-12-07): `python -m db.daily_load_check` 가 오늘 실행·종료코드(로그 파일), 마지막 실행의 skip·원천 값 수정, 원천별 최신 날짜 지연(평일 4일 초과)을 점검한다. Claude 앱 예약 작업 `daily-load-check`(매일 12:40 전후)가 돌려 문제일 때만 Gmail 로 보낸다 (앱이 켜져 있어야 돈다).
+- 원천 삭제 주체 (2026-12-05 실측): Xpressfeed Loader 가 S&P "Current" 패키지 변경분을 반영할 때 지운다. 북미는 끝 날짜에서 한 달 전까지만 남는다 (12/05 01:35 반영에서 11-02 -> 11-03).
+- 저장 위치 (2026-12-07): kb_global 파일은 C:(여유 50GB) 라 D: 파일그룹 `FG_D`(`D:\DATA\kb_global_d1.ndf`) 를 추가하고 AFL 표(`afl_value_d`·`_hist`, 월간 `clarifi_*_afl`·`_backup`)를 옮겼다 (`db/sql/kb_global_fg_d.sql`). 하루 약 2,000만 행·1.4GB (행당 약 69바이트, SQL Server 2016 Standard RTM 이라 압축 불가). 적재 시간: 해외 2111 하루 신규 39초, 재확인 32초.
+- PIT (2026-12-07): `afl_value_d.updated_at` 은 처음 넣은 시각이고, 원천이 값을 고치면 그 실행 시각으로 바뀐다. 덮거나 지우기 직전 행은 같은 트랜잭션에서 `afl_value_d_hist`(옛 값, `valid_from` = 옛 updated_at, `replaced_at` = 덮거나 지운 시각)에 남는다. 시점 t 에 알던 값 = `updated_at <= t` 면 `afl_value_d`, 아니면 hist 의 `valid_from <= t < replaced_at` 행, 둘 다 없으면 NULL(또는 미수신). 11-06~12-06 수정 0건이라 그 전 이력 손실은 없다. `daily_read.daily_factors` 는 최신값만 읽는다.
 
 **QMind 에서 쓰는 법** (`db/daily_read.py`, 키는 월간과 같은 gvkeyiid):
 

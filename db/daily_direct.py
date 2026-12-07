@@ -1,18 +1,19 @@
 from __future__ import annotations
 
-"""일별 직접 적재: 세 지수 구성 라인과 그 라인의 S&P AFL 일별 팩터값을 kb_global 에 쌓는다 (2026-11-06).
+"""일별 직접 적재: 세 지수 구성 라인과 전체 종목 S&P AFL 일별 팩터값을 kb_global 에 쌓는다 (2026-11-06, 전체 종목 2026-12-07).
 
 원천 일별 표(ciqAfValueDailyNA / ciqAFValueDailyIntl)는 약 22영업일만 남기고 지운다 (2026-11-01 -> 11-06 에
 NA 시작일이 09-30 -> 10-05 로 밀림). 지나간 날은 다시 받을 수 없어 매일 원천에 있는 날짜를 받아 쌓는다.
 가격·거래량·총수익은 원천이 전 이력을 보관하므로 복사하지 않고 view(dbo.v_px_d) 로 읽는다.
 
 흐름 (날짜 오름차순):
-1. 원천 날짜 찾기: 최근 평일마다 (표, 유니버스, 날짜) seek. 날짜 전체 집계는 표가 커서 수 분 걸린다.
-2. 받을 날짜: 아직 없는 날짜 + 이미 받은 최근 REVISIT_DAYS 개 (원천 사후 수정 반영).
+1. 원천 날짜 찾기: 최근 평일마다 (지역 universeId, 날짜) seek. 날짜 전체 집계는 표가 커서 수 분 걸린다.
+2. 받을 날짜: 아직 없는 날짜 + 이미 받은 최근 REVISIT_DAYS 개 (원천 사후 수정 반영). 라인은 univ_line_d, 팩터는 지역별 afl_value_d 기준.
 3. 지수별 라인 (univ_line_d): 그날 바스켓 -> select_lines (월간 direct-load 와 같은 규칙, 연속성 기준 = 직전 저장일)
    -> price_lines (같은 회사 같은 ISIN 에서 선택 라인 거래대금이 최다 라인의 5% 미만이면 가격은 최다 라인).
-4. 팩터값 (afl_value_d): 세 지수 라인 합집합 x 기본 팩터를 서버 안에서 임시표로 모은 뒤 바뀐 값만 고치고 없는 행만 넣는다.
-   지우지 않는다. 임시표 행이 저장 행의 90% 미만이면 그 (날짜, 원천) 은 건너뛴다 (원천이 지우는 중이거나 덜 들어옴).
+4. 팩터값 (afl_value_d): 전체 종목 x 전체 팩터(변형 포함), 값이 있는 행만. (지역, 날짜) 마다 원천과 바로 비교해
+   새 행은 넣고, 바뀐 값은 고치고, 원천이 NULL 로 바꾼 행은 지운다 (덮거나 지우기 전 행은 afl_value_d_hist).
+   원천 행이 저장 행의 90% 미만이면 그 (지역, 날짜) 는 건너뛴다 (원천이 지우는 중이거나 덜 들어옴).
 기본은 쓰기 없이 건수만 보고하고, write=True 일 때만 쓴다. 실행 기록은 direct_load_d_log.
 """
 
@@ -40,7 +41,6 @@ DAILY_UNIVERSES = {  # 이름: (MSCIDB 바스켓 코드, 라인 연속성 초깃
     "718708": ("718708", "clarifi_718708_afl"),
 }
 DAILY_SOURCES = (("ciqAFValueDailyIntl", (2111, 2112, 2114)), ("ciqAfValueDailyNA", (2109, 2110)))
-BASE_FACTOR = 1001  # ciqAfFactor.factorRelativeId: 기본 팩터 (DM/EM 상대값 변형 제외, 466개)
 PROBE_DAYS = 45  # 원천 날짜 탐색 창 (평일)
 REVISIT_DAYS = 5
 MIN_ROW_RATIO = 0.9
@@ -92,25 +92,13 @@ def price_lines(lines: pd.DataFrame, isin_hist: pd.DataFrame, on_date: pd.Timest
 # ─────────────────────────────────────────────────────────────────────────────
 # DB
 # ─────────────────────────────────────────────────────────────────────────────
-def _source_dates(conn, candidates: list[pd.Timestamp]) -> dict[str, list[pd.Timestamp]]:
-    """원천 표별 행이 있는 날짜. PK 가 (universeId, asOfDate, ...) 라 seek 한 번씩."""
+def _source_dates(conn, candidates: list[pd.Timestamp]) -> dict[int, list[pd.Timestamp]]:
+    """원천 지역(universeId)별 행이 있는 날짜. PK 가 (universeId, asOfDate, ...) 라 seek 한 번씩."""
     out = {}
     for source, universes in DAILY_SOURCES:
         q = sql.text(f"SELECT TOP 1 1 FROM xf_target.dbo.{source} WHERE universeId = :u AND asOfDate = :d")
-        out[source] = sorted({d for d in candidates for u in universes if conn.execute(q, {"u": u, "d": d.date()}).first()})
-    return out
-
-
-def _stored_counts(conn, since: pd.Timestamp) -> dict[str, pd.Series]:
-    """원천 표별 저장된 날짜와 행 수."""
-    out = {}
-    for source, universes in DAILY_SOURCES:
-        df = pd.read_sql_query(
-            sql.text(f"SELECT asOfDate, COUNT(*) n FROM dbo.afl_value_d WHERE asOfDate >= :a AND universeId IN ({','.join(map(str, universes))}) GROUP BY asOfDate"),
-            conn,
-            params={"a": since.date()},
-        )
-        out[source] = pd.Series(df["n"].values, index=pd.to_datetime(df["asOfDate"]), dtype=int)
+        for u in universes:
+            out[u] = [d for d in candidates if conn.execute(q, {"u": u, "d": d.date()}).first()]
     return out
 
 
@@ -182,66 +170,101 @@ def _log(conn, run_at, ddt, part, n_src, n_stored, n_ins, n_upd, status, note=No
     )
 
 
+LINE_COLS = ["gvkey", "iid", "px_iid", "isin", "wgt"]
+
+
+def same_lines(old: pd.DataFrame, new: pd.DataFrame) -> bool:
+    """저장된 라인과 새 라인이 같은 구성인지 (순서 무관, 비중은 1e-12 반올림)."""
+    def norm(df):
+        out = df[LINE_COLS].sort_values(["gvkey", "iid"]).reset_index(drop=True)
+        return out.assign(wgt=out["wgt"].astype(float).round(12), isin=out["isin"].fillna(""))
+    return len(old) == len(new) and norm(old).equals(norm(new))
+
+
 def _write_lines(conn, universe: str, ddt: pd.Timestamp, lines: pd.DataFrame, write: bool, run_at) -> dict:
-    """(지수, 날짜) 라인을 통째로 바꾼다 (파생 행이라 교체). 새 라인이 저장분의 90% 미만이면 건너뛴다."""
-    n_stored = conn.execute(sql.text("SELECT COUNT(*) FROM dbo.univ_line_d WHERE universe = :u AND ddt = :d"), {"u": universe, "d": ddt.date()}).scalar()
-    ok = guard_ok(len(lines), n_stored)
+    """(지수, 날짜) 라인을 통째로 바꾼다 (파생 행이라 교체). 새 라인이 저장분의 90% 미만이면 건너뛴다.
+    같은 구성이면 쓰지 않고(updated_at = 처음 본 시각 유지), 다르면 덮기 전 구성을 univ_line_d_hist 에 남긴다 (PIT)."""
+    p = {"u": universe, "d": ddt.date()}
+    old = pd.read_sql_query(sql.text(f"SELECT {', '.join(LINE_COLS)} FROM dbo.univ_line_d WHERE universe = :u AND ddt = :d"), conn, params=p)
+    new = pd.DataFrame(
+        [(g[:6], g[6:], px[6:], isin, float(w)) for g, px, isin, w in lines[["gvkeyiid", "px_gvkeyiid", "isin", "wgt"]].itertuples(index=False, name=None)],
+        columns=LINE_COLS,
+    )
+    ok = guard_ok(len(new), len(old))
     status = ("ok" if ok else "skip") if write else "dry"
-    if write and ok:
-        conn.execute(sql.text("DELETE FROM dbo.univ_line_d WHERE universe = :u AND ddt = :d"), {"u": universe, "d": ddt.date()})
-        rows = [
-            (universe, ddt.date(), g[:6], g[6:], p[6:], isin, float(w))
-            for g, p, isin, w in lines[["gvkeyiid", "px_gvkeyiid", "isin", "wgt"]].itertuples(index=False, name=None)
-        ]
+    changed = not same_lines(old, new)
+    n_ins = n_upd = 0
+    if write and ok and changed:
+        if len(old):
+            conn.execute(
+                sql.text(
+                    "INSERT INTO dbo.univ_line_d_hist (universe, ddt, gvkey, iid, px_iid, isin, wgt, valid_from, replaced_at) "
+                    "SELECT universe, ddt, gvkey, iid, px_iid, isin, wgt, updated_at, :r FROM dbo.univ_line_d WHERE universe = :u AND ddt = :d"
+                ),
+                {**p, "r": run_at},
+            )
+        conn.execute(sql.text("DELETE FROM dbo.univ_line_d WHERE universe = :u AND ddt = :d"), p)
         cursor = conn.connection.cursor()
         cursor.fast_executemany = True
-        cursor.executemany("INSERT INTO dbo.univ_line_d (universe, ddt, gvkey, iid, px_iid, isin, wgt) VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
+        cursor.executemany(
+            "INSERT INTO dbo.univ_line_d (universe, ddt, gvkey, iid, px_iid, isin, wgt, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [(universe, ddt.date(), *r, run_at) for r in new.itertuples(index=False, name=None)],
+        )
         cursor.close()
+        n_ins, n_upd = len(new), len(old)
     switched = int((lines["px_gvkeyiid"] != lines["gvkeyiid"]).sum())
-    _log(conn, run_at, ddt, f"lines:{universe}", len(lines), n_stored, len(lines) if write and ok else 0, 0, status, f"px switched {switched}")
-    return {"n": len(lines), "stored": n_stored, "status": status}
+    _log(conn, run_at, ddt, f"lines:{universe}", len(new), len(old), n_ins, n_upd, status, f"px switched {switched}")
+    return {"n": len(new), "stored": len(old), "status": status, "changed": changed}
 
 
-# 임시표는 파라미터 없이 만든다: 파라미터 배치는 sp_prepexec 안에서 돌아 그 안에서 만든 #표는 끝나면 사라진다
-STAGE_DDL = """
-DROP TABLE IF EXISTS #stage;
-CREATE TABLE #stage (asOfDate date, factorId smallint, gvkey varchar(6) COLLATE DATABASE_DEFAULT, iid varchar(3) COLLATE DATABASE_DEFAULT,
-                     universeId smallint, factorValue float, PRIMARY KEY (asOfDate, factorId, gvkey, iid, universeId));
-"""
-STAGE_SQL = """
-INSERT INTO #stage
-SELECT CAST(m.asOfDate AS date), m.factorId, m.gvkey, m.iid, m.universeId, m.factorValue
-FROM xf_target.dbo.{source} m
-JOIN #lines s ON s.gvkey = m.gvkey AND s.iid = m.iid
-JOIN xf_target.dbo.ciqAfFactor f ON f.factorId = m.factorId AND f.factorRelativeId = {base}
-WHERE m.universeId IN ({universes}) AND m.asOfDate = :d;
-"""
-KEYS = "t.asOfDate = s.asOfDate AND t.factorId = s.factorId AND t.gvkey = s.gvkey AND t.iid = s.iid AND t.universeId = s.universeId"
-CHANGED = "(t.factorValue <> s.factorValue OR (t.factorValue IS NULL AND s.factorValue IS NOT NULL) OR (t.factorValue IS NOT NULL AND s.factorValue IS NULL))"
+# 원천 (지역, 날짜) 을 임시표 없이 바로 비교한다 (하루 2,000만 행 안팎).
+KEYS = "t.factorId = m.factorId AND t.gvkey = m.gvkey AND t.iid = m.iid"
 
 
-def _merge_values(conn, source: str, universes: tuple, ddt: pd.Timestamp, write: bool, run_at) -> dict:
-    """원천 -> #stage -> 바뀐 값 UPDATE, 없는 행 INSERT. 지우지 않는다. #lines 는 호출 쪽에서 만든다."""
-    conn.exec_driver_sql("SET NOCOUNT ON")
-    conn.exec_driver_sql(STAGE_DDL)
-    conn.execute(sql.text(STAGE_SQL.format(source=source, base=BASE_FACTOR, universes=",".join(map(str, universes)))), {"d": ddt.date()})
-    uni = ",".join(map(str, universes))
-    n_src = conn.execute(sql.text("SELECT COUNT(*) FROM #stage")).scalar()
-    n_stored = conn.execute(sql.text(f"SELECT COUNT(*) FROM dbo.afl_value_d WHERE asOfDate = :d AND universeId IN ({uni})"), {"d": ddt.date()}).scalar()
-    n_upd = conn.execute(sql.text(f"SELECT COUNT(*) FROM dbo.afl_value_d t JOIN #stage s ON {KEYS} WHERE {CHANGED}")).scalar()
-    n_ins = conn.execute(sql.text(f"SELECT COUNT(*) FROM #stage s WHERE NOT EXISTS (SELECT 1 FROM dbo.afl_value_d t WHERE {KEYS})")).scalar()
+def _merge_values(conn, source: str, universe: int, ddt: pd.Timestamp, write: bool, run_at) -> dict:
+    p = {"u": universe, "d": ddt.date(), "r": run_at}
+    src = f"xf_target.dbo.{source} m"
+    on_m, on_t = "m.universeId = :u AND m.asOfDate = :d", "t.universeId = :u AND t.asOfDate = :d"
+    diff = f"FROM dbo.afl_value_d t JOIN {src} ON {KEYS} AND {on_m} WHERE {on_t} AND (m.factorValue IS NULL OR m.factorValue <> t.factorValue)"
+    one = lambda q: conn.execute(sql.text(q), p).scalar()  # noqa: E731
+    n_src = one(f"SELECT COUNT_BIG(*) FROM {src} WHERE {on_m} AND m.factorValue IS NOT NULL")
+    n_stored = one(f"SELECT COUNT_BIG(*) FROM dbo.afl_value_d t WHERE {on_t}")
     ok = guard_ok(n_src, n_stored)
     status = ("ok" if ok else "skip") if write else "dry"
+    n_ins = n_upd = 0
     if write and ok:
-        conn.execute(sql.text(f"UPDATE t SET factorValue = s.factorValue, updated_at = GETDATE() FROM dbo.afl_value_d t JOIN #stage s ON {KEYS} WHERE {CHANGED}"))
-        conn.execute(
-            sql.text(
-                "INSERT INTO dbo.afl_value_d (asOfDate, factorId, gvkey, iid, universeId, factorValue) "
-                f"SELECT s.asOfDate, s.factorId, s.gvkey, s.iid, s.universeId, s.factorValue FROM #stage s WHERE NOT EXISTS (SELECT 1 FROM dbo.afl_value_d t WHERE {KEYS})"
-            )
-        )
-    _log(conn, run_at, ddt, f"afl:{source}", n_src, n_stored, n_ins if write and ok else 0, n_upd if write and ok else 0, status)
+        n_null = 0
+        if n_stored:
+            n_upd = one(f"SELECT COUNT_BIG(*) {diff}")
+            if n_upd:
+                n_null = one(f"SELECT COUNT_BIG(*) {diff} AND m.factorValue IS NULL")
+                conn.execute(sql.text(
+                    "INSERT INTO dbo.afl_value_d_hist (asOfDate, universeId, factorId, gvkey, iid, factorValue, valid_from, replaced_at) "
+                    f"SELECT t.asOfDate, t.universeId, t.factorId, t.gvkey, t.iid, t.factorValue, t.updated_at, :r {diff}"), p)
+                conn.execute(sql.text(f"UPDATE t SET factorValue = m.factorValue, updated_at = :r {diff} AND m.factorValue IS NOT NULL"), p)
+                conn.execute(sql.text(f"DELETE t {diff} AND m.factorValue IS NULL"), p)
+        conn.execute(sql.text(
+            "INSERT INTO dbo.afl_value_d (asOfDate, universeId, factorId, gvkey, iid, factorValue, updated_at) "
+            f"SELECT :d, :u, m.factorId, m.gvkey, m.iid, m.factorValue, :r FROM {src} WHERE {on_m} AND m.factorValue IS NOT NULL "
+            f"AND NOT EXISTS (SELECT 1 FROM dbo.afl_value_d t WHERE {on_t} AND {KEYS})"), p)
+        n_ins = one(f"SELECT COUNT_BIG(*) FROM dbo.afl_value_d t WHERE {on_t}") - (n_stored - n_null)
+    _log(conn, run_at, ddt, f"afl:{universe}", n_src, n_stored, n_ins, n_upd, status)
     return {"src": n_src, "stored": n_stored, "ins": n_ins, "upd": n_upd, "status": status}
+
+
+def _load_values(conn, found: dict[int, list[pd.Timestamp]], write: bool, run_at) -> list[dict]:
+    """지역(universeId)마다 원천에 있는 날짜 중 아직 없는 날짜 + 최근 REVISIT_DAYS 개를 afl_value_d 에 반영."""
+    q = sql.text("SELECT TOP 1 1 FROM dbo.afl_value_d WHERE universeId = :u AND asOfDate = :d")
+    out = []
+    for source, universes in DAILY_SOURCES:
+        for u in universes:
+            stored = pd.Series(1, index=pd.DatetimeIndex([d for d in found[u] if conn.execute(q, {"u": u, "d": d.date()}).first()]), dtype=int)
+            for d in dates_to_load(found[u], stored, REVISIT_DAYS):
+                r = _merge_values(conn, source, u, d, write, run_at)
+                conn.commit()
+                out.append({"ddt": d, "part": f"afl:{u}", **r})
+                logger.info("%s afl %d: src %d stored %d ins %d upd %d %s", d.date(), u, r["src"], r["stored"], r["ins"], r["upd"], r["status"])
+    return out
 
 
 def _build_lines(universe: str, ddt: pd.Timestamp, basket: pd.DataFrame, ref: dict, seen: pd.Series, traded: pd.Series) -> tuple[pd.DataFrame, list]:
@@ -267,11 +290,13 @@ def run_direct_load_daily(write: bool = False, end: str | None = None) -> dict:
         all_src = sorted({d for ds in found.values() for d in ds})
         if not all_src:
             raise RuntimeError(f"no source dates in the last {PROBE_DAYS} weekdays up to {end_ts.date()}")
-        stored = _stored_counts(conn, all_src[0])
-        todo = sorted({d for source, ds in found.items() for d in dates_to_load(ds, stored[source], REVISIT_DAYS)})
-        logger.info("source dates %s ~ %s (%d), to load %d: %s", all_src[0].date(), all_src[-1].date(), len(all_src), len(todo), [str(d.date()) for d in todo])
+        line_dates = pd.read_sql_query(sql.text("SELECT DISTINCT ddt FROM dbo.univ_line_d WHERE ddt >= :a"), conn, params={"a": all_src[0].date()})
+        todo = dates_to_load(all_src, pd.Series(1, index=pd.to_datetime(line_dates["ddt"]), dtype=int), REVISIT_DAYS)
+        logger.info("source dates %s ~ %s (%d), lines to load %d: %s", all_src[0].date(), all_src[-1].date(), len(all_src), len(todo), [str(d.date()) for d in todo])
         if not todo:
-            return {"todo": [], "summary": []}
+            summary = _load_values(conn, found, write, run_at)
+            engine.dispose()
+            return {"todo": [], "summary": summary}
         ref = _reference(conn)
         baskets = {u: _read_basket_days(code, todo[0], todo[-1]) for u, (code, _) in DAILY_UNIVERSES.items()}
         # 거래대금은 바스켓 ISIN 에 라인이 둘 이상인 회사만 (전 세계 다중 상장 회사를 다 읽지 않게)
@@ -287,24 +312,13 @@ def run_direct_load_daily(write: bool = False, end: str | None = None) -> dict:
         conn.commit()
 
         for d in todo:
-            union = set()
             for u in DAILY_UNIVERSES:
                 lines, unmapped = _build_lines(u, d, baskets[u], ref, seen[u], traded)
                 r = _write_lines(conn, u, d, lines, write, run_at)
                 conn.commit()
                 seen[u] = pd.concat([seen[u].drop(lines["gvkeyiid"], errors="ignore"), pd.Series(d, index=lines["gvkeyiid"])])
-                union |= set(lines["gvkeyiid"])
-                summary.append({"ddt": d, "part": f"lines:{u}", "n": r["n"], "stored": r["stored"], "status": r["status"], "unmapped": len(unmapped)})
-            conn.exec_driver_sql("DROP TABLE IF EXISTS #lines")
-            conn.exec_driver_sql("CREATE TABLE #lines (gvkey varchar(6) COLLATE DATABASE_DEFAULT, iid varchar(3) COLLATE DATABASE_DEFAULT, PRIMARY KEY (gvkey, iid))")
-            conn.exec_driver_sql("INSERT INTO #lines VALUES (?, ?)", [(g[:6], g[6:]) for g in sorted(union)])
-            for source, universes in DAILY_SOURCES:
-                if d not in found[source]:
-                    continue
-                r = _merge_values(conn, source, universes, d, write, run_at)
-                conn.commit()
-                summary.append({"ddt": d, "part": f"afl:{source}", **r})
-                logger.info("%s %s: src %d stored %d ins %d upd %d %s", d.date(), source, r["src"], r["stored"], r["ins"], r["upd"], r["status"])
+                summary.append({"ddt": d, "part": f"lines:{u}", "n": r["n"], "stored": r["stored"], "status": r["status"], "changed": r["changed"], "unmapped": len(unmapped)})
+        summary += _load_values(conn, found, write, run_at)
     engine.dispose()
     if not write:
         logger.info("dry run: nothing written (use --write)")

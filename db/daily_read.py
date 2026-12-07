@@ -54,10 +54,11 @@ def universe_lines(universe: str, start: str, end: str) -> pd.DataFrame:
 
 
 def daily_factors(universe: str, start: str, end: str, factors: Iterable[str] | None = None) -> pd.DataFrame:
-    """[ddt, gvkeyiid, factor, val] (factor = ciqAfFactor 약어). 그날 지수 구성 라인만."""
+    """[ddt, gvkeyiid, factor, val] (factor = ciqAfFactor 약어). 그날 지수 구성 라인만, 값이 없으면 행이 없다.
+    factors 를 안 주면 기본 팩터(factorRelativeId 1001, 466개)만. 변형(DM/EM 상대값 등)은 약어로 지정한다."""
     engine = _engine()
     with engine.connect() as conn:
-        wanted = ""
+        wanted = "AND f.factorRelativeId = 1001"
         if factors is not None:
             conn.exec_driver_sql("DROP TABLE IF EXISTS #f")
             conn.exec_driver_sql("CREATE TABLE #f (abbr varchar(100) COLLATE DATABASE_DEFAULT PRIMARY KEY)")
