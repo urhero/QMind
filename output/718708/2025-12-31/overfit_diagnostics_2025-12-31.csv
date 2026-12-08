@@ -1,0 +1,24 @@
+﻿Category,Metric,Value,Interpretation
+1순위 - Funnel Value-Add,패턴,CONSTRAINT_DRAG,"B(EW_Top50)=2.1811% > C(Constrained EW)=-29.6446% <= A(EW_All)=-7.8352% -> style_cap(결정론적 제약, 학습 가중치 아님)이 OOS CAGR을 깎음. 주의: 제약 비용이 필터링 가치를 전부 잠식해 전체 funnel 의 CAGR 순가치가 없음 (EW_All 이하). style_cap 수준 재검토 필요."
+1순위 - Funnel Value-Add,EW_All CAGR,-7.8352%,전체 유효 팩터 동일가중
+1순위 - Funnel Value-Add,EW_Top50 CAGR,2.1811%,Top-50 후보군 동일가중
+1순위 - Funnel Value-Add,Constrained EW CAGR,-29.6446%,Constrained EW (Top-N + style_cap)
+1순위 - Funnel Value-Add,EW_All MDD,-3.1007%,
+1순위 - Funnel Value-Add,EW_Top50 MDD,0.0000%,
+1순위 - Funnel Value-Add,Constrained EW MDD,-6.9410%,
+2순위 - OOS Percentile,평균 백분위,64.4444%,평균 백분위 = 64.44% (상위 64%) -> 과적합 의심 (IS 상위 팩터가 OOS에서 추락)
+3순위 - Strict Jaccard,Strict Jaccard,1.0000,Strict Jaccard = 1.00 > 0.5 -> 안정적 (핵심 팩터 유지)
+4순위(보조) - Rank Corr,IS-OOS Rank Correlation,-0.7000,Rank Corr = -0.70 < 0 -> 음의 상관 (과적합 의심)
+4순위(보조) - Rank Corr,Rank Corr p-value,0.1881,
+5순위(보조) - Deflation,Deflation Ratio,-0.1785,Deflation Ratio = -0.18 < 0.3 -> 심각 (참고용)
+OOS 성과 - Constrained EW,CAGR,-29.6446%,
+OOS 성과 - Constrained EW,MDD,-6.9410%,
+OOS 성과 - Constrained EW,Sharpe,-2.6477,
+OOS 성과 - Constrained EW,Calmar,-4.2709,
+OOS 성과 - EW,CAGR,-7.8352%,
+OOS 성과 - EW,MDD,-3.1007%,
+OOS 성과 - EW,Sharpe,-1.0869,
+Constrained EW vs EW_Top50 비교,Excess CAGR,-21.8093%,
+Constrained EW vs EW_Top50 비교,Win Rate,0.0000%,
+주의사항,경고,,OOS 기간이 3개월(0.2년)이므로 특정 매크로 환경에 편향되었을 수 있음. Funnel Value-Add Test(단계별 가치 창출)를 가장 먼저 확인할 것.
+주의사항,한계점,,"본 백테스트는 factor-level('팩터수익 x 비중')에서 수행된다. 팩터별 전액 계상은 교차 팩터 netting 을 무시해 비용 과대 -> MP-level 실측 (실제 종목매매비용/팩터별 전액계상 = 0.574) 근거로 배수 0.6 적용 (config backtest_cost_multiplier, docs/experiments/mp_level_cost_20260703.md)."

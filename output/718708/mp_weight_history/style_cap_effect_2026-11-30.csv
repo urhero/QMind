@@ -1,0 +1,25 @@
+factor,styleName,raw_weight,fitted_weight
+Rev3MFY1C,Analyst Expectations,0.015763896,0.019235782
+RevMagFY1C,Analyst Expectations,0.015041059,0.018353745
+AdjRevMagC,Analyst Expectations,0.015151859,0.01848895
+Chg3YOCF,Historical Growth,0.06048016,0.0738005
+EPSNumRevFY1C,Analyst Expectations,0.015324591,0.018699724
+Chg1YAstTo,Historical Growth,0.018249026,0.022268245
+Rev3MFY2C,Analyst Expectations,0.013052801,0.015927587
+UnexpectedRecChg,Earnings Quality,0.033047974,0.02664131
+BuyToSellRecLess3MEMA,Analyst Expectations,0.060389876,0.07369032
+FCFSales,Earnings Quality,0.053343546,0.04300239
+ROEStddev20Q,Earnings Quality,0.052919514,0.04266056
+AdjAccruals,Earnings Quality,0.0835935,0.0673881
+RskAdjRS,Price Momentum,0.026016498,0.031746447
+InvToAsset,Earnings Quality,0.051170897,0.041250926
+CapExToSales,Earnings Quality,0.03611098,0.029110523
+Beta60M,Volatility,0.03658654,0.044644464
+CapExToAst,Capital Efficiency,0.025020935,0.022333175
+IntCovRatio,Capital Efficiency,0.03972995,0.03546214
+AdjIntCov,Capital Efficiency,0.035467442,0.03165752
+DA,Capital Efficiency,0.07347585,0.06558307
+CashAst,Valuation,0.052987367,0.06465746
+RecTurn,Capital Efficiency,0.0543185,0.048483584
+DivToCF,Valuation,0.08062256,0.09837911
+LTDE,Capital Efficiency,0.052134655,0.04653434

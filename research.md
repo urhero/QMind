@@ -67,7 +67,7 @@ main.py (CLI)
 ### 1.1 유니버스 분리 (2026-09-02)
 
 - `config.py`: `BENCHMARK = os.getenv("BENCHMARK") or "MXWO"` (폴백 기본값 2026-09-09 MXCN1A -> MXWO; `.env` 없는 CI 가 이 경로) -> `UNIVERSES[BENCHMARK]`(universe/server/db; `.env` 값이 있으면 우선) -> `PARAM`.
-  개발은 `main_mxwo` / `main_mxcn1a` 브랜치(형제 폴더 워크트리, 각자 `.env`) -> `main` 머지 (README "유니버스 전환" 표).
+  개발은 `main_mxwo` / `main_mxcn1a` / `main_718708` 브랜치(형제 폴더 워크트리, 각자 `.env`) -> `main` 머지 (README "유니버스 전환" 표).
   `PIPELINE_PARAMS = {**_COMMON_PARAMS, **_UNIVERSE_PARAMS[BENCHMARK]}`. 미등록 값은 `KeyError`.
 - `service/paths.py`: `OUTPUT_DIR = output/{BENCHMARK}/` (구 "MXCN1A 만 루트 `output/`" 예외 제거), `HISTORY_DIR = OUTPUT_DIR/mp_weight_history/`.
 - 유니버스 종속 데이터는 전부 `data/{BENCHMARK}/` 폴더 (2026-09-09, 구 `{BENCHMARK}_` 접두어): 팩터/수익률 parquet, `country_map.parquet`, `bmwgt.parquet`,
@@ -100,6 +100,11 @@ main.py (CLI)
 유니버스별 항목은 `_UNIVERSE_PARAMS[BENCHMARK]` — `PIPELINE_PARAMS = {**_COMMON_PARAMS, **_UNIVERSE_PARAMS[BENCHMARK]}`.
 채택 근거(실험 문서·날짜)는 각 값 옆 주석 참조. MXCN1A: [`mxcn1a_component_ablation_20260805.md`](docs/experiments/mxcn1a_component_ablation_20260805.md),
 MXWO: [`mxwo_sharpe_ladder_20260729.md`](docs/experiments/mxwo_sharpe_ladder_20260729.md).
+
+**718708 (MSCI China A, 2026-11-02 추가, 2026-12-08 `main` 통합):** `UNIVERSES["718708"]` = `kb_global.dbo.clarifi_718708_afl` (S&P 서버 `*_SP` 계정, MSCIDB 바스켓 718708),
+`_UNIVERSE_PARAMS["718708"]` 는 MXCN1A 와 같고 `mp_target_gross` 0.25, `factor_rebal_months` 1 (backtest CLI 기본값이 이 키를 따른다, 없으면 6), `sector_short_cap` 0.20 (2026-11-03) 만 다르다.
+2019-11 까지는 규칙 백필 `718708_bf`, 2019-12 부터 공식 구성 ([`universe_718708_20261102.md`](docs/experiments/universe_718708_20261102.md)).
+통합 검증: 11/30 배포 북을 `main` 에서 재생성하면 종목 383개 동일, 종목 비중 차이 최대 0.003bp (`main` 의 스타일 캡 water-filling 차이, 2026-11-10 채택분).
 
 ## 2. 데이터 흐름 (Data Flow)
 

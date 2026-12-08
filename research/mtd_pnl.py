@@ -28,7 +28,7 @@ from config import PARAM  # noqa: E402
 from service.paths import DATE_GLOB, OUTPUT_DIR, UNIVERSE_DATA_DIR  # noqa: E402
 
 MAP_PATH = UNIVERSE_DATA_DIR / "figi_map.csv"
-BM_SECURITY = f"{PARAM['benchmark']} Index"  # MXWO / MXCN1A 가격지수 (USD). 총수익 비교는 NDDUWI 등 별도
+BM_SECURITY = {"718708": "NU718708 Index"}.get(PARAM["benchmark"], f"{PARAM['benchmark']} Index")  # MXWO / MXCN1A / 718708 가격지수 (USD). 총수익 비교는 NDDUWI 등 별도
 TRI_FIELD = "TOT_RETURN_INDEX_GROSS_DVDS"
 
 # ── OpenFIGI: 도메사일(ISO3) -> 본상장 exchCode 후보 (앞이 우선). 없는 국가(BMU/CYM/LUX 등)는 EXCH_PRIORITY.

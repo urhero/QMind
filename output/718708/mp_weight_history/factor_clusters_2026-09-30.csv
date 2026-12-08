@@ -1,0 +1,27 @@
+factor,styleName,weight,cluster_id,avg_corr_in_cluster
+DivToCF,Valuation,0.11842002741698181,1,
+Chg1YAstTo,Historical Growth,0.01886633787093002,2,0.643
+Rev3MFY1C,Analyst Expectations,0.017518211188760048,2,0.799
+EPSNumRevFY1C,Analyst Expectations,0.016950905354602086,2,0.721
+RevMagFY1C,Analyst Expectations,0.01671352426840649,2,0.812
+AdjRevMagC,Analyst Expectations,0.016622217403021115,2,0.812
+Rev3MFY2C,Analyst Expectations,0.014837466207961489,2,0.776
+CapAcqRatio,Capital Efficiency,0.043966613791820805,3,0.745
+FCFSales,Earnings Quality,0.03703375912650257,3,0.745
+IntCovRatio,Capital Efficiency,0.04161425315144333,4,0.897
+AdjIntCov,Capital Efficiency,0.037642713706274915,4,0.897
+ROEStddev20Q,Earnings Quality,0.039743870570778606,5,0.723
+ROAStddev20Q,Earnings Quality,0.03450507677068017,5,0.723
+6MChgTgtPrcGap,Analyst Expectations,0.0730414615441886,6,
+RskAdjRS,Price Momentum,0.06083384540087328,7,
+PAdjChg3YCF,Historical Growth,0.060557209068084525,8,
+AdjAccruals,Earnings Quality,0.054666254771251706,9,
+Chg3YOCF,Historical Growth,0.05414029965948369,10,
+Beta60M,Volatility,0.043997984461482585,11,
+InvToAsset,Earnings Quality,0.03807002685604622,12,
+CashAst,Valuation,0.03233894711795998,13,
+BuyToSellRecLess3MEMA,Analyst Expectations,0.03202632448082105,14,
+CapExToAst,Capital Efficiency,0.027604311756052657,15,
+UnexpectedRecChg,Earnings Quality,0.024289079055728538,16,
+SUEC,Analyst Expectations,0.022307261866158362,17,
+CapExToSales,Earnings Quality,0.02169201713370535,18,

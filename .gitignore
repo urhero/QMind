@@ -197,6 +197,7 @@ data/*
 !data/factor_info.csv
 !data/hardcoded_weights.csv
 !data/MXCN1A/
+!data/718708/
 !data/MXWO/
 data/*/*
 !data/*/factor_*.parquet

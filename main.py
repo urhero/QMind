@@ -75,8 +75,8 @@ def main(argv: list[str] | None = None) -> int:
     parser_backtest.add_argument("args", nargs="+", help="'test <filename>' or '<start_date> <end_date>'")
     parser_backtest.add_argument("--min-is-months", type=int, default=36,
                                   help="Minimum IS period in months (default: 36)")
-    parser_backtest.add_argument("--factor-rebal-months", type=int, default=6,
-                                  help="Tier 1 rebalancing frequency (default: 6)")
+    parser_backtest.add_argument("--factor-rebal-months", type=int, default=None,
+                                  help="Tier 1 rebalancing frequency (default: config factor_rebal_months, else 6)")
     parser_backtest.add_argument("--weight-rebal-months", type=int, default=None,
                                   help="Tier 2 rebalancing frequency (default: config weight_rebal_months)")
     parser_backtest.add_argument("--top-factors", type=int, default=None,
@@ -191,7 +191,8 @@ def _run_backtest(args):
     override = override or None
     engine = WalkForwardEngine(
         min_is_months=args.min_is_months,
-        factor_rebal_months=args.factor_rebal_months,
+        factor_rebal_months=(args.factor_rebal_months if args.factor_rebal_months is not None
+                             else int(PIPELINE_PARAMS.get("factor_rebal_months", 6))),
         weight_rebal_months=(args.weight_rebal_months if args.weight_rebal_months is not None
                              else int(PIPELINE_PARAMS.get("weight_rebal_months", 3))),
         top_factors=args.top_factors,

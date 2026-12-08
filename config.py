@@ -22,6 +22,7 @@ UNIVERSES = {
     #   S&P 서버  SERVER_NAME_SP + USER_NAME_SP  : kb_global(clarifi_mxwo_afl, clarifi_718708_afl, 일별 표), xf_target(원천)
     # account = 계정 접미사 (.env 에 USER_NAME{account} 가 없으면 USER_NAME)
     "MXCN1A": {"universe": "clarifi_mxcn1a_afl", "server_name": os.getenv("SERVER_NAME_MSCI", ""), "account": "",  "db_name": "GLOBAL", "basket": "133333"},
+    "718708": {"universe": "clarifi_718708_afl", "server_name": os.getenv("SERVER_NAME_SP", ""),     "account": "_SP", "db_name": "kb_global", "basket": "718708"},
     "MXWO":   {"universe": "clarifi_mxwo_afl",   "server_name": os.getenv("SERVER_NAME_SP", ""),     "account": "_SP", "db_name": "kb_global", "basket": "990100"},
 }
 _U = UNIVERSES[BENCHMARK]  # 미등록 유니버스(오타)는 여기서 KeyError 로 즉시 실패
@@ -109,6 +110,22 @@ _UNIVERSE_PARAMS = {
         "min_coverage_pct": 0.0,       # 커버리지 필터 미적용
         "sector_short_cap": None,      # 섹터 숏캡 미적용
         "mp_target_gross": 0.14,       # MP 배포 목표 총 gross (롱 +7% / 숏 -7%). 2026-09-02 사용자 지정, 2026-09-17 전 기간 소급 (data/MXCN1A/mp_target_gross.csv effective 2009-01-01)
+    },
+    # MSCI China A (718708, Stock Connect 라인). 2019-11 까지는 규칙 백필 718708_bf (2026-11-02 추가).
+    # 시작값 = MXCN1A 스택. 재검증은 docs/experiments/universe_718708_20261102.md.
+    "718708": {
+        "transaction_cost_bps": 20.0,  # MXCN1A 와 같은 A주 종목 비용
+        "apply_country_tax": False,    # MXCN1A 와 같은 이유로 등록지 세율표 미적용
+        "erc_shrinkage": 0.5,
+        "ts_mom_scale": 0.5,
+        "use_cluster_dedup": True,
+        "is_window_months": None,
+        "selection_hysteresis": 0.5,
+        "weight_rebal_months": 3,
+        "factor_rebal_months": 1,      # 규칙 학습 주기 (backtest CLI 기본). 운용 mp 는 매달 학습하므로 백테스트도 매달
+        "min_coverage_pct": 0.0,
+        "sector_short_cap": 0.20,      # 섹터별 숏 상한 (숏 총액 대비). IT 쏠림 제한용 리스크 한도 (2026-11-03 사용자 결정). Sharpe 개선은 유의하지 않음 (t 0.60)
+        "mp_target_gross": 0.25,       # 운용 MXCN1A 와 같은 ±12.5% (data/718708/mp_target_gross.csv)
     },
     # MSCI World. 2026-07~08 Sharpe 사다리 채택 스택 (docs/experiments/mxwo_sharpe_ladder_20260729.md).
     # 실측 net Sharpe 0.661 / MDD -1.99% (롱숏 ±20% 배포 기준, 거래세 반영, 2026-09-16 Tier 1 look-ahead 제거 후; 구 0.734).

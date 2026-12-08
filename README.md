@@ -3,7 +3,7 @@
 
 *(Code → Investment Process 매핑)*
 
-> **QMind(구 BOK) — 하나의 코드베이스가 MXCN1A(중국 A주)와 MXWO(MSCI World) 두 유니버스를 지원합니다.**
+> **QMind(구 BOK) — 하나의 코드베이스가 MXCN1A(중국 A주), 718708(MSCI China A), MXWO(MSCI World) 세 유니버스를 지원합니다.**
 > 원래 MXCN1A 전용(BOK)으로 만들었다가 2026-09-02 `mxwo_sharpe1` 브랜치를 통합해 MXWO 로 확장했고,
 > 2026-09-09 QMind 로 개명하면서 기본 유니버스를 MXWO 로 바꿨다. 선정·가중 방법론은 유니버스별로 따로 튜닝돼 있고,
 > `BENCHMARK` 값 하나로 파라미터·DB·출력 폴더·데이터 파일이 전부 결정됩니다 —
@@ -39,9 +39,10 @@ BENCHMARK=MXCN1A python main.py backtest 2009-12-31 2026-08-31
 
 | 브랜치 | 역할 | 폴더 | `.env` BENCHMARK |
 |---|---|---|---|
-| `main` | 통합본 (기본 MXWO, 파라미터만 바꾸면 양 유니버스 실행) | `C:\Users\IKM\QMind` | 자유 |
+| `main` | 통합본 (기본 MXWO, 파라미터만 바꾸면 세 유니버스 실행) | `C:\Users\IKM\QMind` | 자유 |
 | `main_mxwo` | MXWO 개발 → `main` 머지 | `C:\Users\IKM\QMind_mxwo` | MXWO |
 | `main_mxcn1a` | MXCN1A 개발 → `main` 머지 | `C:\Users\IKM\QMind_mxcn1a` | MXCN1A |
+| `main_718708` | 718708 개발 → `main` 머지 (2026-12-08) | `C:\Users\IKM\QMind_718708` | 718708 |
 
 ---
 
@@ -472,3 +473,7 @@ HTML은 plotly.js 인라인이라 오프라인에서 단독으로 열린다.
 유니버스별 항목은 `_UNIVERSE_PARAMS[BENCHMARK]` — `PIPELINE_PARAMS = {**_COMMON_PARAMS, **_UNIVERSE_PARAMS[BENCHMARK]}`.
 채택 근거(실험 문서·날짜)는 각 값 옆 주석 참조. MXCN1A: [`mxcn1a_component_ablation_20260805.md`](docs/experiments/mxcn1a_component_ablation_20260805.md),
 MXWO: [`mxwo_sharpe_ladder_20260729.md`](docs/experiments/mxwo_sharpe_ladder_20260729.md).
+
+**718708 (MSCI China A, 2026-11-02 추가, 2026-12-08 `main` 통합):** 파라미터는 MXCN1A 표의 값 그대로이고, 다른 점은 데이터(`kb_global.dbo.clarifi_718708_afl`, 2009-12~,
+2019-11 까지 규칙 백필 `718708_bf`), `mp_target_gross` 0.25 (운용 배포 gross 는 `data/718708/mp_target_gross.csv`), `factor_rebal_months` 1 (백테스트도 운용처럼 규칙을 매달 학습), `sector_short_cap` 0.20 (2026-11-03)뿐이다.
+재검증 결과는 [`universe_718708_20261102.md`](docs/experiments/universe_718708_20261102.md). MTD 리포트 BM 은 `NU718708 Index`.

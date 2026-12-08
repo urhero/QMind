@@ -25,6 +25,7 @@ def _restore_config():
 
 @pytest.mark.parametrize("bm,cost,dedup,win,cap,top,hyst", [
     ("MXCN1A", 20.0, True, None, 0.25, 50, 0.5),
+    ("718708", 20.0, True, None, 0.25, 50, 0.5),
     ("MXWO", 10.0, False, 48, 0.20, 60, 0.0),   # MXWO 3축 덮어쓰기 (2026-10-21 B안)
 ])
 def test_universe_params(monkeypatch, bm, cost, dedup, win, cap, top, hyst):

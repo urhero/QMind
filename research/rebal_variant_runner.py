@@ -177,16 +177,22 @@ def run_t1(cfg: dict, data: dict, variants: list[Variant]):
         if bundle is None or (i - phase) % R == 0:
             t0 = time.time()
             is_rule_rebal = True
-            merged_is = data["merged"][data["merged"]["ddt"] <= pd.Timestamp(is_end_date)]
-            if rule_start is not None:
-                lag_start = pd.Timestamp(rule_start) - pd.DateOffset(months=1, days=5)
-                merged_is = merged_is[merged_is["ddt"] >= lag_start]
-            bundle = wfe._run_rule_learning(None, None, pipeline, None,
-                                            prepared=(data["meta"], merged_is, data["abbrs"], data["orders"]))
+            if "learn_rules" in data:   # 저메모리 경로 (universe_718708_sweep.lighten, 결과 동일)
+                bundle = data["learn_rules"](is_end_date, pipeline)
+            else:
+                merged_is = data["merged"][data["merged"]["ddt"] <= pd.Timestamp(is_end_date)]
+                if rule_start is not None:
+                    lag_start = pd.Timestamp(rule_start) - pd.DateOffset(months=1, days=5)
+                    merged_is = merged_is[merged_is["ddt"] >= lag_start]
+                bundle = wfe._run_rule_learning(None, None, pipeline, None,
+                                                prepared=(data["meta"], merged_is, data["abbrs"], data["orders"]))
             next_i = i + R - ((i - phase) % R)   # 다음 Tier 1 의 i (phase=0 이면 엔진의 i+R)
             horizon_idx = min(len(all_dates) - 1, MIN_IS + next_i)
             pre = wfe._apply_rules_and_aggregate(data["fstats"], data["abbrs"], bundle, pipeline,
                                                  out_frames=frames, horizon=pd.Timestamp(all_dates[horizon_idx]))
+            # 종목단 재구성은 직전 월말 이후 행만 쓴다 -> 지난 행은 버려 다음 학습 때 메모리를 줄인다
+            for k, fr in frames.items():
+                frames[k] = fr[fr["ddt"] >= pd.Timestamp(is_end_date)]
             t_t1 += time.time() - t0
             if pre.empty:
                 continue
