@@ -554,6 +554,44 @@ px = daily_prices(lines["px_gvkeyiid"].unique(), "2026-11-01", "2026-11-30")  # 
 - 일별 ESTU·BM 은 설계대로 `msci_idx_wgt` 를 쓴다. `univ_line_d` 는 2026-09 부터라 과거 구성에 쓸 수 없다.
 - 어느 출처를 주 원천으로 할지는 Phase 1 대조로 정한다 (이 절은 선택지를 기록할 뿐 설계를 바꾸지 않는다).
 
+### 2.6 S&P 지수 구성 이력 (ClariFI 복원 + bbg, 2026-12-08)
+
+`xf_target.idxcst_his` 에는 S&P 계열 지수(000003 S&P 500 등) 행이 하나도 없다. 그래서 `clarifi_cs_baskport_indicies_daily` 프로시저도 0행을 돌려준다. ClariFI 화면의 S&P 바스켓은 ClariFI 저장소(MariaDB `clarifi` + `filestore\StoredObject\*.ser` Java 직렬화)에 남은 사본이고, 원천 수신은 2020-05-01 에 끊겼다 (SP500 마지막 변경 2020-04-06). 파이프라인 밖 자료이며 MXWO/MXCN1A 산출물과 무관하다.
+
+| 구간 | 표 (kb_global) | 스크립트 | 내용 |
+|------|---------------|----------|------|
+| ~2020-05-01 | `idxcst_his_clarifi` (`db/sql/idxcst_his_clarifi.sql`) | `research/clarifi_sp_baskets.py` | S&P 바스켓 19개, 42,054행. `idxcst_his` 와 같은 열(gvkeyx, gvkey, iid, from, thru) + basket, obs_start, obs_end |
+| 2020-04-30~ | `idx_member_bbg` (`db/sql/idx_member_bbg.sql`) | `research/bbg_sp500_members.py` | SPX 스냅샷, 월말 + 구성이 바뀐 날 (`month_end` 열로 구분). 2026-12-07 까지 184일, 92,699행 |
+
+**ClariFI 복원 (`clarifi_sp_baskets.py`):**
+- .ser 원본 사본은 `data/sp_index/clarifi_ser/{object_id}.ser` (git 무시). ClariFI jar 는 서명돼 있고 날짜 역직렬화가 서버 초기화를 요구해 자바로 못 연다. 그래서 파이썬 최소 파서를 스크립트 안에 둔다.
+- 바스켓 = 날짜별 편입/편출 목록 (`_changeList`). 날짜 = 1970-01-01 + `_secondIndex` + 1,566,848초 (두 기준점으로 맞춤). 달력일이라 편출일 d 의 thru = d - 1일 (`idxcst_his` 의 '마지막 편입일'과 같은 뜻).
+- obs_start 첫날 이미 있던 종목의 from 은 실제 편입일이 아니라 obs_start 다. obs_end(2020-05-01) 에 남은 종목은 thru NULL 이며 그 뒤는 모른다.
+- SP1200 Global 바스켓은 Global 1200 + TSX 60 + S&P 500 의 합집합이라 gvkeyx 150918 로 저장했다.
+- 검증: 독립 객체인 포트폴리오 매매기록과 월말 376개 시점이 모두 일치한다.
+
+**bbg 연장 (`bbg_sp500_members.py`):**
+- 조회: `SPX Index` / `INDX_MWEIGHT` / override `END_DATE_OVERRIDE` (엑셀 BDS 와 같다). 비중은 권한이 없어 0 이라 종목만 쓴다. 결과는 `data/sp_index/bbg_members/{YYYYMMDD}.csv` 에 캐시한다.
+- 날짜: 월말 + `HINT_DATES`(웹에서 모은 변경일 후보, 미검증) + 오늘. 이웃한 두 조회일의 구성이 다르면 사이를 이분 탐색해 바뀐 날을 하루 단위로 찾는다.
+- 식별자: `<티커> Equity` 의 ID_ISIN / ID_CUSIP -> `sec_idhist` 로 gvkey+iid. 그 날짜에 유효한 이력, 미국 라인 우선으로 날짜마다 매핑한다 (GE 2021 역분할 직전이 해외 라인으로 튀었다). 매핑 안 된 5행은 분할·분사 임시 종목(AIV-WI, K-W, WBD 임시, DS Smith 자리표시)이다.
+- 변경 판정은 티커가 아니라 종목 단위다. 거래소 이전처럼 티커만 바뀐 날은 변경이 아니다. 같은 날 함께 편입된 티커는 같은 종목으로 묶지 않는다 (2026-10 Corteva 분사 VYLR).
+- 검증: 2020-04-30 에 ClariFI 복원본과 505종목이 일치한다. 월말 종목 수는 503~506 이다.
+- 웹 후보 목록과의 차이: bbg 변경일 108일 중 21일이 목록에 없다 (대부분 분사 임시 편입, 실제 교체 누락 2건 = 2022-12-22 STLD/ABMD, 2024-07-08 SW/WRK). 목록에만 있고 변경이 없는 날은 4일이다.
+
+**시총가중 vs 지수 (`research/sp500_cap_vs_index.py`):**
+- 월말 T 구성 x Compustat 월말 값. 가격 `prccm`(당시 현지 종가), 수정가 `prccm / ajexm`, 주식수 `sec_mshare.cshom`(약 1998 이후, 없으면 `co_ifndq.cshoq` 분할 조정), 시총 = 가격 x 전체 발행주식 (S&P 는 2005 부터 유동시총이지만 여기선 전체).
+- 티커·ISIN 은 `sec_idhist` T 시점 값 (`security.tic/isin` 은 NULL), 2013 이전 ISIN 은 CUSIP 으로 계산. 회사명은 현재 이름만 있다. GICS 는 `co_hgic` T 시점 값이며 1999-06-30 이전은 비운다 (GICS 1999 도입).
+- 다음 달 수익률: 가격 / 총수익(`sec_mthtrt.trt1m`). 월중 상장폐지·인수면 일별 마지막 거래가까지 수익을 주고 이후 0%.
+- 지수 값: bbg 엑셀 사본 `data/sp_index/spx_spxt_levels.xlsx` (git 무시), 월말 = 그 달 마지막 거래일.
+- 출력: `TEMP/sp500_cap_vs_index/` (종목 x 월 CSV, 요약·월별·연도별 엑셀).
+
+| 구간 | 개월 | vs SPXT 월평균 | vs SPXT 연 추적오차 | vs SPX 월평균 |
+|------|------|----------------|--------------------|---------------|
+| ClariFI 1989-10~2020-04 | 367 | +0.6bp | 0.22% | -3.7bp |
+| bbg 2020-05~2026-11 | 79 | 0.0bp | 0.27% | -1.0bp |
+
+SPX 쪽 차이는 분사·특별배당 때문이다. S&P 가격지수는 제수를 조정해 이 분배를 수익으로 남기지만, Compustat 가격은 그만큼 떨어진다. 총수익(SPXT) 대비로는 차이가 없다.
+
 ---
 
 ## 3. 핵심 의존성 (Dependencies & Touched Files)
